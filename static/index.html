@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mô phỏng Chat P2P Bảo mật - DES CFB, RSA 2048-bit, SHA-256</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&family=Outfit:wght@100..900&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- HEADER -->
+        <header class="app-header">
+            <div class="header-logo">
+                <i class="fa-solid fa-shield-halved logo-icon"></i>
+                <div class="logo-text">
+                    <h1>P2P SECURE CRYPTO-CHAT</h1>
+                    <p>Mô phỏng Giao thức Bảo mật: DES CFB | RSA 2048-bit OAEP | SHA-256</p>
+                </div>
+            </div>
+            <div class="global-status-panel">
+                <div class="status-indicator" id="status-rsa">
+                    <span class="dot active"></span>
+                    <span class="status-label">RSA 2048-bit: OK</span>
+                </div>
+                <div class="status-indicator" id="status-handshake">
+                    <span class="dot"></span>
+                    <span class="status-label">Handshake: Chờ</span>
+                </div>
+                <div class="status-indicator" id="status-key">
+                    <span class="dot"></span>
+                    <span class="status-label">Khóa DES: Chờ</span>
+                </div>
+            </div>
+            <button id="btn-reset" class="control-btn reset-btn">
+                <i class="fa-solid fa-rotate-left"></i> Khởi tạo lại
+            </button>
+        </header>
+
+        <!-- STEPS CONTROL PANEL -->
+        <section class="protocol-steps-section">
+            <h2 class="section-title"><i class="fa-solid fa-gears"></i> Tiến Trình Thiết Lập Giao Thức P2P</h2>
+            <div class="steps-container">
+                <div class="step-card active" id="step-card-init">
+                    <div class="step-num">0</div>
+                    <div class="step-info">
+                        <h3>Khởi tạo Cặp Khóa</h3>
+                        <p>Alice & Bob tự tạo RSA 2048-bit (Public & Private Key) cục bộ.</p>
+                    </div>
+                    <div class="step-badge">Hoàn tất</div>
+                </div>
+                <div class="step-chevron"><i class="fa-solid fa-chevron-right"></i></div>
+                <div class="step-card" id="step-card-handshake">
+                    <div class="step-num">1</div>
+                    <div class="step-info">
+                        <h3>Bắt tay & Trao đổi Khóa</h3>
+                        <p>Mở kết nối P2P. Alice gửi "Hello!", Bob phản hồi "Ready!". Trao đổi Public Key RSA.</p>
+                    </div>
+                    <button id="btn-handshake" class="action-btn">Bắt tay ngay</button>
+                </div>
+                <div class="step-chevron"><i class="fa-solid fa-chevron-right"></i></div>
+                <div class="step-card" id="step-card-keyexchange">
+                    <div class="step-num">2</div>
+                    <div class="step-info">
+                        <h3>Trao đổi Khóa Phiên</h3>
+                        <p>Alice sinh khóa DES (8B) + IV (8B). Ký số, mã hóa bằng RSA Public Key của Bob & gửi đi.</p>
+                    </div>
+                    <button id="btn-keyexchange" class="action-btn" disabled>Trao đổi khóa DES</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- MAIN NODES VIEW -->
+        <main class="nodes-grid">
+            <!-- ALICE NODE -->
+            <section class="node-panel alice-panel">
+                <div class="node-header">
+                    <div class="avatar"><i class="fa-solid fa-user-shield"></i></div>
+                    <div class="node-title">
+                        <h2>Alice (Sender)</h2>
+                        <span class="badge badge-alice">Chủ động phát</span>
+                    </div>
+                </div>
+
+                <div class="node-body">
+                    <!-- Key Viewer (Collapsible) -->
+                    <div class="key-accordion">
+                        <div class="accordion-header">
+                            <span class="title"><i class="fa-solid fa-key"></i> Bộ khóa RSA của Alice</span>
+                            <i class="fa-solid fa-chevron-down toggle-icon"></i>
+                        </div>
+                        <div class="accordion-content">
+                            <div class="key-pem-block">
+                                <label>Public Key (Alice's RSA PublicKey - Dùng để Bob xác thực chữ ký):</label>
+                                <textarea id="alice-pub-key" readonly class="code-font"></textarea>
+                            </div>
+                            <div class="key-pem-block">
+                                <label>Private Key (Alice's RSA PrivateKey - Dùng để ký số):</label>
+                                <textarea id="alice-priv-key" readonly class="code-font"></textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- DES Session Key Details -->
+                    <div class="des-key-display">
+                        <h3><i class="fa-solid fa-lock-open"></i> Khóa phiên DES (Alice Sinh)</h3>
+                        <div class="key-grid">
+                            <div class="key-box">
+                                <label>Khóa DES (8 bytes Hex):</label>
+                                <div class="value code-font" id="alice-des-key">-- CHƯA SINH --</div>
+                            </div>
+                            <div class="key-box">
+                                <label>IV - Initialization Vector (8 bytes Hex):</label>
+                                <div class="value code-font" id="alice-des-iv">-- CHƯA SINH --</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Chat Client Interface -->
+                    <div class="chat-wrapper">
+                        <h3><i class="fa-solid fa-comments"></i> Hộp Chat của Alice</h3>
+                        <div class="chat-area" id="alice-chat-area">
+                            <div class="chat-placeholder">
+                                <i class="fa-solid fa-ban"></i>
+                                <p>Thiết lập giao thức bảo mật trước khi bắt đầu chat.</p>
+                            </div>
+                        </div>
+                        <div class="chat-input-row">
+                            <input type="text" id="chat-input-text" placeholder="Nhập tin nhắn bảo mật muốn gửi..." disabled>
+                            <button id="btn-send-message" class="send-btn" disabled>
+                                <i class="fa-solid fa-paper-plane"></i> Gửi
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- BOB NODE -->
+            <section class="node-panel bob-panel">
+                <div class="node-header">
+                    <div class="avatar"><i class="fa-solid fa-user-lock"></i></div>
+                    <div class="node-title">
+                        <h2>Bob (Receiver)</h2>
+                        <span class="badge badge-bob">Nhận & Kiểm tra</span>
+                    </div>
+                </div>
+
+                <div class="node-body">
+                    <!-- Key Viewer (Collapsible) -->
+                    <div class="key-accordion">
+                        <div class="accordion-header">
+                            <span class="title"><i class="fa-solid fa-key"></i> Bộ khóa RSA của Bob</span>
+                            <i class="fa-solid fa-chevron-down toggle-icon"></i>
+                        </div>
+                        <div class="accordion-content">
+                            <div class="key-pem-block">
+                                <label>Public Key (Bob's RSA PublicKey - Dùng để Alice mã hóa khóa DES):</label>
+                                <textarea id="bob-pub-key" readonly class="code-font"></textarea>
+                            </div>
+                            <div class="key-pem-block">
+                                <label>Private Key (Bob's RSA PrivateKey - Dùng để giải mã khóa DES):</label>
+                                <textarea id="bob-priv-key" readonly class="code-font"></textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Decrypted DES Session Key -->
+                    <div class="des-key-display">
+                        <h3><i class="fa-solid fa-lock"></i> Khóa phiên DES (Bob nhận & Giải mã)</h3>
+                        <div class="key-grid">
+                            <div class="key-box">
+                                <label>Khóa DES đã giải mã:</label>
+                                <div class="value code-font" id="bob-des-key">-- CHƯA GIẢI MÃ --</div>
+                            </div>
+                            <div class="key-box">
+                                <label>IV đã giải mã:</label>
+                                <div class="value code-font" id="bob-des-iv">-- CHƯA GIẢI MÃ --</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Chat Client Interface -->
+                    <div class="chat-wrapper">
+                        <h3><i class="fa-solid fa-comments"></i> Hộp Chat của Bob</h3>
+                        <div class="chat-area" id="bob-chat-area">
+                            <div class="chat-placeholder">
+                                <i class="fa-solid fa-ban"></i>
+                                <p>Đang chờ tin nhắn bảo mật từ Alice...</p>
+                            </div>
+                        </div>
+                        <div class="decryption-info-card" id="decryption-info-card" style="display: none;">
+                            <h4><i class="fa-solid fa-bug-slash"></i> Log giải mã gói tin vừa nhận:</h4>
+                            <ul id="decryption-logs"></ul>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- NETWORK CHANNEL & PACKET TRANSIT (THE INTERCEPTOR HUB) -->
+        <section class="network-channel-section">
+            <div class="channel-title">
+                <h2><i class="fa-solid fa-circle-nodes"></i> Kênh Truyền Dẫn Mạng P2P (Môi trường trung gian)</h2>
+                <p>Nơi các gói tin di chuyển từ Alice sang Bob. Bạn có thể xem cấu trúc gói tin và can thiệp sửa đổi dữ liệu (tấn công man-in-the-middle) để kiểm tra cơ chế bảo mật của Bob!</p>
+            </div>
+            
+            <div class="channel-layout">
+                <!-- PACKET VIEWER -->
+                <div class="packet-viewer">
+                    <h3><i class="fa-solid fa-box-open"></i> Gói Tin Đang Trong Kênh Truyền (Active Packet)</h3>
+                    <div class="packet-box-container" id="packet-container">
+                        <div class="packet-empty-state" id="packet-empty">
+                            <i class="fa-solid fa-network-wired"></i>
+                            <p>Không có gói tin nào đang trong kênh truyền dẫn. Hãy soạn tin nhắn và gửi từ Alice!</p>
+                        </div>
+                        <div class="packet-content" id="packet-data" style="display: none;">
+                            <div class="packet-header-row">
+                                <span class="packet-label-badge"><i class="fa-solid fa-envelope-open-text"></i> SecureMessagePacket</span>
+                                <span class="packet-status" id="packet-tampered-status">Nguyên bản (Untouched)</span>
+                            </div>
+                            <div class="packet-fields">
+                                <div class="field-item">
+                                    <div class="field-label">
+                                        <span><strong>cipher</strong> (Bản mã DES CFB của Tin nhắn):</span>
+                                        <button class="tamper-btn" data-target="cipher"><i class="fa-solid fa-scissors"></i> Phá bản mã</button>
+                                    </div>
+                                    <div class="field-value code-font text-wrap" id="pack-cipher"></div>
+                                </div>
+                                <div class="field-item">
+                                    <div class="field-label">
+                                        <span><strong>hash</strong> (Mã băm SHA-256 của Bản mã):</span>
+                                        <button class="tamper-btn" data-target="hash"><i class="fa-solid fa-scissors"></i> Sửa mã Hash</button>
+                                    </div>
+                                    <div class="field-value code-font text-wrap" id="pack-hash"></div>
+                                </div>
+                                <div class="field-item">
+                                    <div class="field-label">
+                                        <span><strong>sig</strong> (Chữ ký số RSA của Alice trên mã Hash):</span>
+                                        <button class="tamper-btn" data-target="signature"><i class="fa-solid fa-scissors"></i> Giả mạo Chữ ký</button>
+                                    </div>
+                                    <div class="field-value code-font text-wrap" id="pack-sig"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- DELIVERY PANEL -->
+                <div class="delivery-panel">
+                    <h3><i class="fa-solid fa-truck-ramp-box"></i> Xử lý & Giao nhận gói tin</h3>
+                    <div class="delivery-controls">
+                        <button id="btn-deliver" class="deliver-btn" disabled>
+                            <span class="main-text"><i class="fa-solid fa-paper-plane-launch"></i> Giao nhận gói tin</span>
+                            <span class="sub-text">Gửi sang cho Bob kiểm tra & giải mã</span>
+                        </button>
+                        <div class="alert-box" id="delivery-result-alert" style="display: none;">
+                            <i class="fa-solid fa-circle-check feedback-icon"></i>
+                            <div class="alert-text">
+                                <h4 id="alert-title">Thành công (ACK)</h4>
+                                <p id="alert-desc">Nhận gói tin thành công.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- VERBOSE PROTOCOL DIAGNOSTIC LOG -->
+        <section class="system-logs-section">
+            <div class="logs-header">
+                <h2><i class="fa-solid fa-terminal"></i> Console Nhật ký Chạy Hệ thống (Real-time Diagnostic Log)</h2>
+                <button class="clear-logs-btn" id="btn-clear-logs"><i class="fa-solid fa-trash-can"></i> Xóa log</button>
+            </div>
+            <div class="console-box" id="system-console">
+                <!-- Log lines go here -->
+            </div>
+        </section>
+    </div>
+
+    <!-- Custom Script -->
+    <script src="script.js"></script>
+</body>
+</html>
